@@ -435,7 +435,8 @@ $("#fxl").addEventListener("click",function(e){var b=e.target.closest("[data-dx]
 $("#fxa").onclick=function(){var s=$("#fs").value,n=$("#fx").value;if(!n){toast("Avval ro‘yxatdan ish tanlang");return}var si=svcItem(s,n);dits.push({n:n,p:si&&si.p||0,t:s,paid:0,pend:1,done:0,by:""});ditr()};
 $("#fs").onchange=function(){var s=$("#fs").value;fxfill();ftofill("");dits=dits.filter(function(x){return x.t===s||x.done||x.paid});if(!dits.length)$("#fp").value=0;ditr()};
 $("#df").onsubmit=function(e){if(!e.submitter||e.submitter.value!=="ok")return;
-var fnv=$("#fn").value.trim();if(!fnv){e.preventDefault();rtabs(0);$("#fn").focus();toast("Bemor F.I.Sh. kiriting");return}if(editId&&!whyAsk("Bemor ma‘lumotini tahrirlash: "+fnv)){e.preventDefault();return}
+var fnv=$("#fn").value.trim();if(!fnv){e.preventDefault();rtabs(0);$("#fn").focus();toast("Bemor F.I.Sh. kiriting");return}var ftv=$("#fto");if(!ftv.value&&ftv.options.length>1){e.preventDefault();rtabs(1);ftv.focus();toast($("#fs").value==="LOR"?"Aniq LOR shifokorini tanlang":"Aniq hamshirani tanlang");return}
+if(editId&&!whyAsk("Bemor ma‘lumotini tahrirlash: "+fnv)){e.preventDefault();return}
 var to=$("#fto").value,pend=dits.filter(function(i){return i.pend});pend.forEach(function(i){i.to=to});
 var v={n:fnv.toUpperCase(),ph:($("#ft").value.replace(/\D/g,"").length>3?$("#ft").value.trim():""),cm:$("#fcm").value.trim(),staff:((chadm()?$("#fstf").checked:(editId&&(rows.find(function(x){return x.id===editId})||{}).staff))||isStf(fnv))?1:0,s:$("#fs").value,to:to,its:dits},nr=null,tp=dits.length?revP(dits):(+$("#fp").value||0);
 if(editId){var r0=rows.find(function(x){return x.id===editId}),oldN=r0.n;nr=Object.assign(r0,v);nr.p=tp;var rnc=0;try{rnc=renamePt(oldN,nr.n,editId)}catch(e){}toast("O‘zgarishlar saqlandi"+(rnc?" · yana "+rnc+" ta qabulda ism o‘zgardi":""))}
