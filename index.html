@@ -1252,19 +1252,22 @@ return fetch(SB.url+"/rest/v1/"+path,o).then(function(r){clearTimeout(t);if(!r.o
 function collNames(){return["rows","mv","users","sett","chat"].concat(Object.keys(DIRS).map(function(k){return"dir:"+k}))}
 function arrOf(c){if(c==="rows")return rows;if(c==="mv")return MV;if(c==="users")return US;if(c==="sett")return SET;if(c==="chat")return CH;var k=c.slice(4);return DIRS[k]||(DIRS[k]=[])}
 function keyOf(c){return c==="users"?"l":"id"}
-function curOf(c){var m={},a=arrOf(c),k=keyOf(c);a.forEach(function(x){m[String(x[k])]=JSON.stringify(x)});return m}
+function hh(t){var a=2166136261,b=5381;for(var i=0;i<t.length;i++){var c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=(Math.imul(b,33)^c)|0}return(a>>>0).toString(36)+"."+(b>>>0).toString(36)+"."+t.length.toString(36)}
+function curOf(c){var m={},a=arrOf(c),k=keyOf(c);a.forEach(function(x){m[String(x[k])]=x});return m}
+var SYC={k:"majsync2",t:null};function syncSave(){clearTimeout(SYC.t);SYC.t=setTimeout(function(){try{localStorage.setItem(SYC.k,JSON.stringify({v:2,ts:SYNC.ts,snap:SYNC.snap,full:SYNC.fullAt||0}))}catch(e){try{localStorage.removeItem(SYC.k)}catch(x){}}},800)}
+function syncLoad(){try{var o=JSON.parse(localStorage.getItem(SYC.k)||"null");if(!o||o.v!==2||!o.ts||!o.snap||!localStorage.getItem("lorrows")||!localStorage.getItem("majset"))return false;SYNC.ts=o.ts;SYNC.snap=o.snap;SYNC.fullAt=o.full||0;return true}catch(e){return false}}
 function setBadge(on,msg){SYNC.online=on;SYNC.err=on?"":(msg||"");var b=document.getElementById("syncb");if(b){b.style.color=on?"#2f9e44":"#e8590c";b.title=on?"Baza: onlayn":"Baza: oflayn"+(msg?" — "+msg:"");b.setAttribute("aria-label",b.title)}
 var m=document.getElementById("syncmsg");if(m){m.textContent=on?"● Baza ulangan":"● Baza bilan aloqa yo'q"+(msg?": "+String(msg).slice(0,140):"");m.style.color=on?"#8ff0a4":"#ffd8a8"}}
 function persistAll(){try{localStorage.setItem("lorrows",JSON.stringify(rows));localStorage.setItem("lordirs",JSON.stringify(DIRS));localStorage.setItem("lormv",JSON.stringify(MV));localStorage.setItem("majusers",JSON.stringify(US));localStorage.setItem("majset",JSON.stringify(SET));localStorage.setItem("majchat",JSON.stringify(CH))}catch(e){}}
 function syncSoon(){if(!SYNC.ready)return;clearTimeout(SYNC.tm);SYNC.tm=setTimeout(syncPush,400)}
 async function syncPush(){if(!SYNC.ready||SYNC.busy||SYNC.first)return;var out=[],marks=[];
 collNames().forEach(function(c){var now=curOf(c),sn=SYNC.snap[c]||(SYNC.snap[c]={});
-Object.keys(now).forEach(function(id){if(sn[id]!==now[id]){out.push({coll:c,id:id,data:JSON.parse(now[id]),deleted:false});marks.push([c,id,now[id]])}});
+Object.keys(now).forEach(function(id){var js=JSON.stringify(now[id]),h=hh(js);if(sn[id]!==h){out.push({coll:c,id:id,data:JSON.parse(js),deleted:false});marks.push([c,id,h])}});
 Object.keys(sn).forEach(function(id){if(!(id in now)){out.push({coll:c,id:id,data:null,deleted:true});marks.push([c,id,null])}})});
 if(!out.length)return;SYNC.busy=true;
 try{for(var i=0;i<out.length;i+=300){await sbf("records?on_conflict=coll,id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(out.slice(i,i+300))});
 marks.slice(i,i+300).forEach(function(m){var sn=SYNC.snap[m[0]]||(SYNC.snap[m[0]]={});if(m[2]===null)delete sn[m[1]];else sn[m[1]]=m[2]})}
-setBadge(true)}catch(e){setBadge(false,e.message);console.warn("sync push",e.message)}
+setBadge(true);syncSave()}catch(e){setBadge(false,e.message);console.warn("sync push",e.message)}
 SYNC.busy=false}
 function normTs(t){return String(t).replace(/(\.\d{3})\d+/,"$1")}
 function applyRemote(recs){var ch=false;
@@ -1272,11 +1275,11 @@ recs.forEach(function(r){var c=r.coll,id=String(r.id);if(c.indexOf("dir:")===0&&
 if(["rows","mv","users","sett","chat"].indexOf(c)<0&&c.indexOf("dir:")!==0)return;
 var a=arrOf(c),k=keyOf(c),sn=SYNC.snap[c]||(SYNC.snap[c]={}),idx=-1;
 for(var i=0;i<a.length;i++)if(String(a[i][k])===id){idx=i;break}
-var local=idx>=0?JSON.stringify(a[idx]):undefined,pending=!SYNC.first&&local!==sn[id];
+var local=idx>=0?JSON.stringify(a[idx]):undefined,pending=!SYNC.first&&(local===undefined?sn[id]!==undefined:hh(local)!==sn[id]);
 if(pending)return;
 if(r.deleted){if(idx>=0){a.splice(idx,1);ch=true}delete sn[id];return}
-var js=JSON.stringify(r.data);if(local===js){sn[id]=js;return}
-if(idx>=0)a[idx]=r.data;else a.push(r.data);sn[id]=js;ch=true});
+var js=JSON.stringify(r.data);if(local===js){sn[id]=hh(js);return}
+if(idx>=0)a[idx]=r.data;else a.push(r.data);sn[id]=hh(js);ch=true});
 return ch}
 function canRefresh(){var a=document.activeElement;return!document.querySelector("dialog[open]")&&!(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.nodeName))}
 function refreshView(){if(document.getElementById("login").style.display!=="none"){try{loginUI()}catch(e){}return}
@@ -1285,16 +1288,16 @@ if((location.hash||"")==="#chat"&&!document.querySelector("dialog[open]")&&typeo
 if(!canRefresh()){SYNC.dirty=true;return}SYNC.dirty=false;
 if(user&&!US.find(function(x){return x.l===user})){document.getElementById("out").click();return}
 try{applyNav();route()}catch(e){console.error(e)}}
-async function syncPull(){var since="";if(SYNC.ts&&!SYNC.first)since="&updated_at=gt."+encodeURIComponent(new Date(Date.parse(normTs(SYNC.ts))-3000).toISOString());
+async function syncPull(){var since="";if(SYNC.ts&&!SYNC.first&&!SYNC.fullNow)since="&updated_at=gt."+encodeURIComponent(new Date(Date.parse(normTs(SYNC.ts))-3000).toISOString());
 var all=[],off=0,mx=SYNC.ts;
 while(true){var r=await sbf("records?select=coll,id,data,deleted,updated_at&coll=neq.arx&order=updated_at.asc,coll.asc,id.asc&limit=1000&offset="+off+since);var p=await r.json();all=all.concat(p);if(p.length<1000)break;off+=1000}
 all.forEach(function(x){if(!mx||Date.parse(normTs(x.updated_at))>Date.parse(normTs(mx)))mx=x.updated_at});
-var ch=applyRemote(all);SYNC.ts=mx;setBadge(true);
+var ch=applyRemote(all);SYNC.ts=mx;if(!since){SYNC.fullAt=Date.now();SYNC.fullNow=false}setBadge(true);if(all.length||!since)syncSave();
 if(ch){persistAll();refreshView()}else if(SYNC.dirty)refreshView()}
 async function syncTick(){if(SYNC.pulling)return;SYNC.pulling=true;try{await syncPull();if(SYNC.first){SYNC.first=false}await syncPush()}catch(e){setBadge(false,e.message);console.warn("sync pull",e.message)}SYNC.pulling=false}
 function syncInit(){var done=false;
 function ready(){if(done)return;done=true;SYNC.ready=true;try{loginUI()}catch(e){}}
-setTimeout(ready,7000);
+var cached=syncLoad();if(cached){SYNC.first=false;if(Date.now()-(SYNC.fullAt||0)>3*864e5)SYNC.fullNow=true;setTimeout(ready,0)}else setTimeout(ready,7000);
 (async function(){SYNC.pulling=true;try{await syncPull();SYNC.first=false;await syncPush()}catch(e){setBadge(false,e.message);console.warn("sync init",e.message)}SYNC.pulling=false;ready();
 setInterval(syncTick,4000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)syncTick()});window.addEventListener("focus",syncTick);window.addEventListener("online",syncTick)})()}
