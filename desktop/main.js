@@ -15,7 +15,15 @@ win.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/i.test(url)&&readCfg
 win.webContents.on("did-fail-load",(e,code,desc,url,main)=>{if(main&&code!==-3)win.loadFile(path.join(__dirname,"offline.html"),{query:{e:desc}})});
 win.webContents.on("before-input-event",(e,i)=>{if(i.type==="keyDown"){if(i.key==="F5"||(i.control&&i.key.toLowerCase()==="r")){win.webContents.reloadIgnoringCache();e.preventDefault()}if(i.key==="F11"){win.setFullScreen(!win.isFullScreen());e.preventDefault()}if(i.control&&i.shift&&i.key.toLowerCase()==="u"){askUrl();e.preventDefault()}}});
 open()}
-ipcMain.on("set-url",(e,u)=>{const n=normUrl(u);if(!n)return;writeCfg({url:n});win.loadURL(n)});
+ipcMain.on("set-url",(e,u)=>{const n=normUrl(u);if(!n)return;const c=readCfg();c.url=n;writeCfg(c);win.loadURL(n)});
+const arxDir=()=>{const c=readCfg();return c.arxDir||path.join(process.env.OneDrive||process.env.OneDriveConsumer||app.getPath("documents"),"LOR Arxiv")};
+const idxFile=()=>path.join(arxDir(),"index.json");
+const readIdx=()=>{try{return JSON.parse(fs.readFileSync(idxFile(),"utf8"))}catch(e){return{}}};
+ipcMain.handle("arx-dir",()=>arxDir());
+ipcMain.handle("arx-list",()=>readIdx());
+ipcMain.handle("arx-save",(e,d,csv,json,ts)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d)))throw new Error("sana noto'g'ri");const dir=path.join(arxDir(),d.slice(0,4),d.slice(5,7));fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,d+".csv"),String(csv),"utf8");fs.writeFileSync(path.join(dir,d+".json"),String(json),"utf8");const ix=readIdx();ix[d]=+ts||Date.now();fs.writeFileSync(idxFile(),JSON.stringify(ix));return true});
+ipcMain.handle("arx-pick",async()=>{const r=await dialog.showOpenDialog(win,{title:"Arxiv papkasini tanlang",properties:["openDirectory","createDirectory"],defaultPath:arxDir()});if(!r.canceled&&r.filePaths[0]){const c=readCfg();c.arxDir=r.filePaths[0];writeCfg(c)}return arxDir()});
+ipcMain.handle("arx-open",()=>{fs.mkdirSync(arxDir(),{recursive:true});return shell.openPath(arxDir())});
 ipcMain.on("retry",()=>open());ipcMain.on("change-url",()=>askUrl());
 app.on("second-instance",()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
 app.whenReady().then(create);app.on("window-all-closed",()=>app.quit());
