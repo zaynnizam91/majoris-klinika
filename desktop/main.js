@@ -1,5 +1,6 @@
 const {app,BrowserWindow,Menu,ipcMain,shell,dialog}=require("electron");
 const path=require("path"),fs=require("fs");
+if(process.platform==="win32")app.setAppUserModelId("uz.majoris.lordoktorm");
 if(!app.requestSingleInstanceLock()){app.quit();process.exit(0)}
 const cfgFile=()=>path.join(app.getPath("userData"),"config.json");
 const readCfg=()=>{try{return JSON.parse(fs.readFileSync(cfgFile(),"utf8"))}catch(e){return{}}};
@@ -9,7 +10,7 @@ function normUrl(u){u=String(u||"").trim();if(!u)return"";if(!/^https?:\/\//i.te
 function askUrl(){win.loadFile(path.join(__dirname,"setup.html"))}
 function open(){const u=normUrl(readCfg().url);if(!u){askUrl();return}win.loadURL(u)}
 function create(){
-win=new BrowserWindow({width:1366,height:820,minWidth:900,minHeight:600,title:"LOR Doktor M",icon:path.join(__dirname,"icon.png"),autoHideMenuBar:true,backgroundColor:"#0b1220",webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false}});
+win=new BrowserWindow({width:1366,height:820,minWidth:900,minHeight:600,title:"LOR Doktor M",icon:path.join(__dirname,process.platform==="win32"?"icon.ico":"icon.png"),autoHideMenuBar:true,backgroundColor:"#0b1220",webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false}});
 Menu.setApplicationMenu(null);win.maximize();
 win.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/i.test(url)&&readCfg().url&&new URL(url).origin===new URL(normUrl(readCfg().url)).origin)return{action:"allow"};if(/^https?:/i.test(url))shell.openExternal(url);return{action:"deny"}});
 win.webContents.on("did-fail-load",(e,code,desc,url,main)=>{if(main&&code!==-3)win.loadFile(path.join(__dirname,"offline.html"),{query:{e:desc}})});
