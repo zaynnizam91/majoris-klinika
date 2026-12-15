@@ -1287,8 +1287,14 @@ function arrOf(c){if(c==="rows")return rows;if(c==="mv")return MV;if(c==="users"
 function keyOf(c){return c==="users"?"l":"id"}
 function hh(t){var a=2166136261,b=5381;for(var i=0;i<t.length;i++){var c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=(Math.imul(b,33)^c)|0}return(a>>>0).toString(36)+"."+(b>>>0).toString(36)+"."+t.length.toString(36)}
 function curOf(c){var m={},a=arrOf(c),k=keyOf(c);a.forEach(function(x){m[String(x[k])]=x});return m}
-var SYC={k:"majsync2",t:null};function syncSave(){clearTimeout(SYC.t);SYC.t=setTimeout(function(){try{localStorage.setItem(SYC.k,JSON.stringify({v:2,ts:SYNC.ts,snap:SYNC.snap,full:SYNC.fullAt||0}))}catch(e){try{localStorage.removeItem(SYC.k)}catch(x){}}},800)}
-function syncLoad(){try{var o=JSON.parse(localStorage.getItem(SYC.k)||"null");if(!o||o.v!==2||!o.ts||!o.snap||!localStorage.getItem("lorrows")||!localStorage.getItem("majset"))return false;SYNC.ts=o.ts;SYNC.snap=o.snap;SYNC.fullAt=o.full||0;return true}catch(e){return false}}
+var SYC={k:"majsync2",t:null};var IDB={db:null,p:null,t:null};
+function idbOpen(){if(IDB.p)return IDB.p;IDB.p=new Promise(function(res){try{var q=indexedDB.open("majcache",1);q.onupgradeneeded=function(){q.result.createObjectStore("kv")};q.onsuccess=function(){IDB.db=q.result;res(q.result)};q.onerror=function(){res(null)};q.onblocked=function(){res(null)}}catch(e){res(null)}});return IDB.p}
+function idbGet(k){return idbOpen().then(function(db){if(!db)return null;return new Promise(function(res){try{var q=db.transaction("kv","readonly").objectStore("kv").get(k);q.onsuccess=function(){res(q.result||null)};q.onerror=function(){res(null)}}catch(e){res(null)}})})}
+function idbPut(k,v){return idbOpen().then(function(db){if(!db)return false;return new Promise(function(res){try{var tx=db.transaction("kv","readwrite");tx.objectStore("kv").put(v,k);tx.oncomplete=function(){res(true)};tx.onerror=tx.onabort=function(){res(false)}}catch(e){res(false)}})})}
+function syncSave(){clearTimeout(IDB.t);IDB.t=setTimeout(function(){if(!SYNC.ts)return;var d={};try{collNames().forEach(function(c){d[c]=arrOf(c)});idbPut("c",{v:3,ts:SYNC.ts,snap:SYNC.snap,full:SYNC.fullAt||0,at:Date.now(),d:d})}catch(e){console.warn("idb",e.message)}},1000)}
+function syncLoad(){try{localStorage.removeItem("majsync2")}catch(e){}return false}
+async function idbLoad(){var c=await idbGet("c");if(!c||c.v!==3||!c.ts||!c.snap||!c.d)return false;
+try{Object.keys(c.d).forEach(function(k){var a=arrOf(k),src=c.d[k]||[];a.length=0;for(var i=0;i<src.length;i++)a.push(src[i])});SYNC.ts=c.ts;SYNC.snap=c.snap;SYNC.fullAt=c.full||0;try{persistAll()}catch(e){}return true}catch(e){return false}}
 function setBadge(on,msg){SYNC.online=on;SYNC.err=on?"":(msg||"");var b=document.getElementById("syncb");if(b){b.style.color=on?"#2f9e44":"#e8590c";b.title=on?"Baza: onlayn":"Baza: oflayn"+(msg?" — "+msg:"");b.setAttribute("aria-label",b.title)}
 var m=document.getElementById("syncmsg");if(m){m.textContent=on?"● Baza ulangan":"● Baza bilan aloqa yo'q"+(msg?": "+String(msg).slice(0,140):"");m.style.color=on?"#8ff0a4":"#ffd8a8"}}
 function persistAll(){try{localStorage.setItem("lorrows",JSON.stringify(rows));localStorage.setItem("lordirs",JSON.stringify(DIRS));localStorage.setItem("lormv",JSON.stringify(MV));localStorage.setItem("majusers",JSON.stringify(US));localStorage.setItem("majset",JSON.stringify(SET));localStorage.setItem("majchat",JSON.stringify(CH))}catch(e){}}
@@ -1322,8 +1328,11 @@ if(!canRefresh()){SYNC.dirty=true;return}SYNC.dirty=false;
 if(user&&!US.find(function(x){return x.l===user})){document.getElementById("out").click();return}
 try{applyNav();route()}catch(e){console.error(e)}}
 async function syncPull(){var since="";if(SYNC.ts&&!SYNC.first&&!SYNC.fullNow)since="&updated_at=gt."+encodeURIComponent(new Date(Date.parse(normTs(SYNC.ts))-3000).toISOString());
-var all=[],off=0,mx=SYNC.ts;
-while(true){var r=await sbf("records?select=coll,id,data,deleted,updated_at&coll=neq.arx&order=updated_at.asc,coll.asc,id.asc&limit=1000&offset="+off+since);var p=await r.json();all=all.concat(p);if(p.length<1000)break;off+=1000}
+var all=[],off=0,mx=SYNC.ts,Q="records?select=coll,id,data,deleted,updated_at&coll=neq.arx";
+if(!since){var r0=await sbf(Q+"&order=coll.asc,id.asc&limit=1000&offset=0",{headers:{Prefer:"count=exact"}}),p0=await r0.json(),cr=r0.headers.get("content-range")||"",tot=+(cr.split("/")[1]||0);all=p0;
+if(p0.length===1000){if(tot>1000){var offs=[];for(var o=1000;o<tot;o+=1000)offs.push(o);for(var j=0;j<offs.length;j+=4){var ps=await Promise.all(offs.slice(j,j+4).map(function(o){return sbf(Q+"&order=coll.asc,id.asc&limit=1000&offset="+o).then(function(x){return x.json()})}));ps.forEach(function(p){all=all.concat(p)})}}
+else{off=1000;while(true){var r=await sbf(Q+"&order=coll.asc,id.asc&limit=1000&offset="+off);var p=await r.json();all=all.concat(p);if(p.length<1000)break;off+=1000}}}}
+else while(true){var r=await sbf(Q+"&order=updated_at.asc,coll.asc,id.asc&limit=1000&offset="+off+since);var p=await r.json();all=all.concat(p);if(p.length<1000)break;off+=1000}
 all.forEach(function(x){if(!mx||Date.parse(normTs(x.updated_at))>Date.parse(normTs(mx)))mx=x.updated_at});
 var ch=applyRemote(all);SYNC.ts=mx;if(!since){SYNC.fullAt=Date.now();SYNC.fullNow=false}setBadge(true);if(all.length||!since)syncSave();
 if(ch){persistAll();refreshView()}else if(SYNC.dirty)refreshView()}
@@ -1331,7 +1340,7 @@ async function syncTick(){if(SYNC.pulling)return;SYNC.pulling=true;try{await syn
 function syncInit(){var done=false;
 function ready(){if(done)return;done=true;SYNC.ready=true;try{loginUI()}catch(e){}}
 var cached=syncLoad();if(cached){SYNC.first=false;if(Date.now()-(SYNC.fullAt||0)>3*864e5)SYNC.fullNow=true;setTimeout(ready,0)}else setTimeout(ready,7000);
-(async function(){SYNC.pulling=true;try{await syncPull();SYNC.first=false;await syncPush()}catch(e){setBadge(false,e.message);console.warn("sync init",e.message)}SYNC.pulling=false;ready();
+(async function(){SYNC.pulling=true;if(!cached){try{if(await idbLoad()){cached=true;SYNC.first=false;if(Date.now()-(SYNC.fullAt||0)>3*864e5)SYNC.fullNow=true;ready();try{refreshView()}catch(e){}}}catch(e){}}try{await syncPull();SYNC.first=false;await syncPush()}catch(e){setBadge(false,e.message);console.warn("sync init",e.message)}SYNC.pulling=false;ready();
 setInterval(syncTick,4000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)syncTick()});window.addEventListener("focus",syncTick);window.addEventListener("online",syncTick)})()}
 ["save","sv","usv","mvs","setsv","chs"].forEach(function(n){var o=window[n];if(typeof o!=="function")return;window[n]=function(){var r=o.apply(this,arguments);syncSoon();return r}});
