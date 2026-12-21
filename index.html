@@ -1343,7 +1343,7 @@ else while(true){var r=await sbf(Q+"&order=updated_at.asc,coll.asc,id.asc&limit=
 all.forEach(function(x){if(!mx||Date.parse(normTs(x.updated_at))>Date.parse(normTs(mx)))mx=x.updated_at});
 var ch=applyRemote(all);SYNC.ts=mx;if(!since){SYNC.fullAt=Date.now();SYNC.fullNow=false}setBadge(true);if(all.length||!since)syncSave();
 if(ch){persistAll();refreshView()}else if(SYNC.dirty)refreshView()}
-async function syncTick(){if(SYNC.pulling)return;SYNC.pulling=true;try{await syncPull();if(SYNC.first){SYNC.first=false}await syncPush()}catch(e){setBadge(false,e.message);console.warn("sync pull",e.message)}SYNC.pulling=false}
+async function syncTick(){if(SYNC.pulling)return;SYNC.pulling=true;try{try{var fz=SET.find(function(x){return x.id==="fullsync"});if(fz&&fz.ts>(SYNC.fullAt||0)&&!SYNC.fullNow)SYNC.fullNow=true}catch(e){}await syncPull();if(SYNC.first){SYNC.first=false}await syncPush()}catch(e){setBadge(false,e.message);console.warn("sync pull",e.message)}SYNC.pulling=false}
 function syncInit(){var done=false;
 function ready(){if(done)return;done=true;SYNC.ready=true;try{loginUI()}catch(e){}}
 var cached=syncLoad();if(cached){SYNC.first=false;if(Date.now()-(SYNC.fullAt||0)>3*864e5)SYNC.fullNow=true;setTimeout(ready,0)}else setTimeout(ready,7000);
