@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5d4b">
+<title>Majoris Health</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--ink:#14231f;--mute:#61736d;--line:#dde6e3;--pri:#0b5d4b;--pri2:#12896d;--acc:#f2a93b;--red:#c0392b;--r:16px}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1715;--card:#16221f;--ink:#e7f0ed;--mute:#93a7a1;--line:#24352f}}
+[hidden]{display:none!important}*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px calc(90px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;max-width:560px;margin:0 auto}
+.brand{display:flex;gap:10px;align-items:center;font-weight:800;font-size:18px;letter-spacing:.2px}
+.brand img{width:34px;height:34px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.hero{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border:0}
+.hero small{opacity:.85}.big{font-size:34px;font-weight:800;letter-spacing:.3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:12px 16px;background:var(--pri);color:#fff;font-weight:700;cursor:pointer;min-height:44px}
+.btn.alt{background:transparent;color:var(--pri);border:1.5px solid var(--pri)}.btn.w{width:100%}.btn.sm{min-height:36px;padding:7px 12px;font-size:14px}
+.btn:disabled{opacity:.5}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:4px 0 12px;min-height:44px}
+label{font-size:13px;color:var(--mute)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{flex:1;max-width:120px;background:none;border:0;padding:9px 4px 8px;font-size:12px;color:var(--mute);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button b{font-size:20px;line-height:1}nav.tabs button.on{color:var(--pri);font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mute{color:var(--mute)}.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:#e3f3ee;color:var(--pri);font-weight:700}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}.chip{white-space:nowrap;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 13px;cursor:pointer}.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.qr{background:#fff;border-radius:14px;padding:12px;display:inline-block}.qr svg{display:block;width:200px;height:200px}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:18px;letter-spacing:2px;font-weight:700}
+.list>div{padding:11px 0;border-bottom:1px solid var(--line)}.list>div:last-child{border:0}
+.price{font-weight:800}.old{text-decoration:line-through;color:var(--mute);font-size:13px;margin-left:6px}
+.ad{border:0;background:linear-gradient(135deg,#fff4e0,#ffe2b3);color:#3b2600}.ad .tag{background:#fff;color:#a05a00}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14231f;color:#fff;padding:10px 16px;border-radius:12px;display:none;z-index:9;max-width:90%}
+.err{color:var(--red)}h2{margin:4px 0 12px;font-size:20px}h3{margin:0 0 6px;font-size:16px}
+#reader{width:100%;border-radius:12px;overflow:hidden}
+.pos{color:#12896d;font-weight:700}.neg{color:var(--red);font-weight:700}
+</style>
+</head>
+<body>
+<header><div class="brand"><img src="icon.svg" alt=""><span>Majoris Health</span></div><button class="btn alt sm" id="out" hidden>Chiqish</button></header>
+<div class="wrap" id="app"><p class="mute">Yuklanmoqda…</p></div>
+<nav class="tabs" id="tabs" hidden></nav>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+var SB=supabase.createClient("https://ensvhjhbnfpilfxtlqlb.supabase.co","sb_publishable_WBDr7nR3VJGB51pZxj8ILQ_WngyMnwk");
+var $=function(s){return document.querySelector(s)},app=$("#app"),ME=null,STAFF=[],TAB="home",tt;
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function som(n){return Math.round(+n||0).toLocaleString("ru-RU").replace(/,/g," ")+" so‘m"}
+function toast(m){var t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(function(){t.style.display="none"},3500)}
+function qrSvg(text){var q=qrcode(0,"M");q.addData(text);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}
+function err(e){return(e&&(e.message||e.error_description))||String(e)}
+var KIND={clinic:"Klinika",sanatorium:"Sanatoriy",lab:"Laboratoriya",pharmacy:"Dorixona",other:"Boshqa"};
+
+/* ---------- Kirish ---------- */
+function authView(mode){mode=mode||"in";$("#tabs").hidden=true;$("#out").hidden=true;
+app.innerHTML='<div class="card hero"><div class="big" style="font-size:26px">Sog‘lig‘ingiz — foyda bilan</div><p style="margin:6px 0 0">Klinika va sanatoriylardagi har bir to‘lovdan keshbek, aksiyalar va narxlar bir joyda.</p></div>'+
+'<div class="card"><h2>'+(mode==="in"?"Kirish":"Ro‘yxatdan o‘tish")+'</h2><form id="af">'+
+(mode==="up"?'<label for="an">Ism-familiya</label><input id="an" required autocomplete="name"><label for="ap">Telefon</label><input id="ap" inputmode="tel" placeholder="+998 90 123 45 67" autocomplete="tel">':'')+
+'<label for="ae">Email</label><input id="ae" type="email" required autocomplete="email"><label for="aw">Parol</label><input id="aw" type="password" required minlength="6" autocomplete="'+(mode==="in"?"current":"new")+'-password">'+
+'<div id="am" class="err" role="alert"></div><button class="btn w" id="ab">'+(mode==="in"?"Kirish":"Ro‘yxatdan o‘tish")+'</button></form>'+
+'<p class="mute" style="text-align:center;margin:14px 0 0">'+(mode==="in"?'Hisobingiz yo‘qmi? <a href="#" id="sw">Ro‘yxatdan o‘ting</a>':'Hisobingiz bormi? <a href="#" id="sw">Kirish</a>')+'</p></div>';
+$("#sw").onclick=function(e){e.preventDefault();authView(mode==="in"?"up":"in")};
+$("#af").onsubmit=async function(e){e.preventDefault();var b=$("#ab");b.disabled=true;$("#am").textContent="";try{
+ if(mode==="in"){var r=await SB.auth.signInWithPassword({email:$("#ae").value.trim(),password:$("#aw").value});if(r.error)throw r.error}
+ else{var r2=await SB.auth.signUp({email:$("#ae").value.trim(),password:$("#aw").value,options:{data:{full_name:$("#an").value.trim(),phone:$("#ap").value.trim()}}});if(r2.error)throw r2.error;
+  if(!r2.data.session){$("#am").style.color="var(--pri)";$("#am").textContent="Emailingizga tasdiqlash xati yuborildi. Tasdiqlab, keyin kiring.";b.disabled=false;return}}
+}catch(x){$("#am").textContent=/Invalid login/i.test(err(x))?"Email yoki parol noto‘g‘ri":err(x);b.disabled=false}}}
+
+/* ---------- Asosiy ---------- */
+async function boot(){var s=(await SB.auth.getSession()).data.session;if(!s){authView();return}ME=s.user;$("#out").hidden=false;
+var st=await SB.from("clinic_staff").select("clinic_id,role,clinics(name)").eq("user_id",ME.id);STAFF=st.data||[];
+try{var ph=ME.user_metadata&&ME.user_metadata.phone;if(ph)await SB.from("profiles").update({phone:ph}).eq("id",ME.id).is("phone",null)}catch(e){}
+tabs();go(location.hash.slice(1)||"home")}
+function tabs(){var T=[["home","💳","Kartam"],["cat","🏥","Klinikalar"],["promo","🎁","Aksiyalar"],["hist","🧾","Tarix"]];if(STAFF.length)T.push(["kassa","🧮","Kassa"]);
+$("#tabs").hidden=false;$("#tabs").innerHTML=T.map(function(t){return'<button data-t="'+t[0]+'"'+(TAB===t[0]?' class="on"':'')+'><b>'+t[1]+'</b>'+t[2]+'</button>'}).join("");
+document.querySelectorAll("[data-t]").forEach(function(b){b.onclick=function(){go(b.dataset.t)}})}
+function go(t){TAB=t;history.replaceState(null,"","#"+t);tabs();scrollTo(0,0);({home:home,cat:cat,promo:promo,hist:hist,kassa:kassa}[t]||home)()}
+
+async function home(){app.innerHTML='<p class="mute">Yuklanmoqda…</p>';
+var r=await SB.from("loyalty_cards").select("id,code,balance,visits,total_spent,clinic_id,clinics(name,kind,cashback_percent)").eq("user_id",ME.id).order("created_at");
+var C=r.data||[],tot=C.reduce(function(a,c){return a+(+c.balance||0)},0),nm=(ME.user_metadata&&ME.user_metadata.full_name)||ME.email;
+var h='<div class="card hero"><small>Salom, '+esc(nm)+'</small><div class="mute" style="color:#d8f2ea;margin-top:8px">Jami keshbek balansi</div><div class="big">'+som(tot)+'</div><small>Har bir to‘lovdan 1% gacha qaytadi · '+C.length+' ta klinika</small></div>';
+if(!C.length)h+='<div class="card"><h3>Hali kartangiz yo‘q</h3><p class="mute">Klinikalar bo‘limidan klinikani tanlab «Kartani olish» ni bosing. Kassada QR ko‘rsatsangiz, keshbek o‘zi tushadi.</p><button class="btn w" id="toCat">Klinikalarni ko‘rish</button></div>';
+C.forEach(function(c){var cl=c.clinics||{};h+='<div class="card" style="text-align:center"><div class="row" style="text-align:left"><div><h3>'+esc(cl.name)+'</h3><span class="tag">'+(KIND[cl.kind]||"Klinika")+' · '+(+cl.cashback_percent||0)+'% keshbek</span></div><div style="text-align:right"><div class="price">'+som(c.balance)+'</div><small class="mute">'+c.visits+' tashrif</small></div></div>'+
+'<div style="margin:14px 0 6px"><div class="qr">'+qrSvg("KB1:C:"+c.code)+'</div></div><div class="code">'+esc(c.code)+'</div><small class="mute">Kassada shu QR ni ko‘rsating</small></div>'});
+app.innerHTML=h;if($("#toCat"))$("#toCat").onclick=function(){go("cat")}}
+
+var CK="all";
+async function cat(){app.innerHTML='<p class="mute">Yuklanmoqda…</p>';
+var r=await Promise.all([SB.from("clinics").select("*").eq("is_active",true).order("name"),SB.from("services").select("*").eq("is_active",true).order("sort"),SB.from("loyalty_cards").select("clinic_id").eq("user_id",ME.id)]);
+var L=r[0].data||[],S=r[1].data||[],mine={};(r[2].data||[]).forEach(function(x){mine[x.clinic_id]=1});
+var kinds=["all"].concat(Object.keys(KIND).filter(function(k){return L.some(function(c){return c.kind===k})}));
+function draw(){var q=($("#cq")||{}).value||"";q=q.toLowerCase();
+var h='<h2>Klinika va sanatoriylar</h2><input id="cq" placeholder="Qidirish: klinika, xizmat, shahar" value="'+esc(q)+'"><div class="chips">'+kinds.map(function(k){return'<button class="chip'+(CK===k?" on":"")+'" data-k="'+k+'">'+(k==="all"?"Barchasi":KIND[k])+'</button>'}).join("")+'</div>';
+var any=0;L.forEach(function(c){if(CK!=="all"&&c.kind!==CK)return;var sv=S.filter(function(s){return s.clinic_id===c.id}),hit=!q||(c.name+" "+(c.city||"")+" "+(c.description||"")).toLowerCase().indexOf(q)>-1,sv2=q&&!hit?sv.filter(function(s){return(s.name+" "+(s.category||"")).toLowerCase().indexOf(q)>-1}):sv;if(!hit&&!sv2.length)return;any=1;
+h+='<div class="card"><div class="row"><div><h3>'+esc(c.name)+'</h3><span class="tag">'+(KIND[c.kind]||"Klinika")+(c.city?" · "+esc(c.city):"")+'</span></div><span class="tag" style="background:#fff4e0;color:#a05a00">'+(+c.cashback_percent||0)+'% keshbek</span></div>'+(c.description?'<p class="mute" style="margin:8px 0">'+esc(c.description)+'</p>':'')+(c.address?'<small class="mute">📍 '+esc(c.address)+'</small><br>':'')+(c.phone?'<small><a href="tel:'+esc(c.phone)+'">📞 '+esc(c.phone)+'</a></small>':'')+
+(sv2.length?'<div class="list" style="margin-top:8px">'+sv2.map(function(s){return'<div class="row"><span>'+esc(s.name)+(s.category?'<br><small class="mute">'+esc(s.category)+'</small>':'')+'</span><span style="text-align:right;white-space:nowrap"><span class="price">'+som(s.price)+'</span>'+(s.old_price&&+s.old_price>+s.price?'<span class="old">'+som(s.old_price)+'</span>':'')+(s.unit&&s.unit!=="xizmat"?'<br><small class="mute">/ '+esc(s.unit)+'</small>':'')+'</span></div>'}).join("")+'</div>':'')+
+'<div style="margin-top:10px">'+(mine[c.id]?'<button class="btn alt w sm" data-show="1">✓ Kartangiz bor — ko‘rsatish</button>':'<button class="btn w" data-join="'+c.id+'">Kartani olish</button>')+'</div></div>'});
+if(!any)h+='<p class="mute">Hech narsa topilmadi.</p>';app.innerHTML=h;
+$("#cq").oninput=function(){var p=this.selectionStart;draw();var i=$("#cq");i.focus();i.setSelectionRange(p,p)};
+document.querySelectorAll("[data-k]").forEach(function(b){b.onclick=function(){CK=b.dataset.k;draw()}});
+document.querySelectorAll("[data-show]").forEach(function(b){b.onclick=function(){go("home")}});
+document.querySelectorAll("[data-join]").forEach(function(b){b.onclick=async function(){b.disabled=true;var x=await SB.rpc("join_clinic",{p_clinic:b.dataset.join});if(x.error){toast(err(x.error));b.disabled=false;return}toast("Karta ochildi");go("home")}})}
+draw()}
+
+async function promo(){app.innerHTML='<p class="mute">Yuklanmoqda…</p>';var now=new Date().toISOString();
+var r=await Promise.all([SB.from("promotions").select("*,clinics(name)").eq("is_active",true).lte("starts_at",now).order("is_ad",{ascending:false}).order("priority",{ascending:false}).order("created_at",{ascending:false}),SB.from("coupons").select("*,promotions(title,discount_percent,discount_amount),clinics(name)").eq("user_id",ME.id).order("created_at",{ascending:false})]);
+var P=(r[0].data||[]).filter(function(p){return!p.ends_at||p.ends_at>now}),K=r[1].data||[],got={};K.forEach(function(k){got[k.promotion_id]=k});
+var h='<h2>Aksiya va chegirmalar</h2>';if(!P.length)h+='<p class="mute">Hozircha faol aksiya yo‘q.</p>';
+P.forEach(function(p){var d=p.discount_percent?(+p.discount_percent)+"%":p.discount_amount?som(p.discount_amount):"";h+='<div class="card'+(p.is_ad?" ad":"")+'">'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="" style="width:100%;border-radius:12px;margin-bottom:10px">':'')+'<div class="row"><div><span class="tag">'+esc((p.clinics||{}).name||"")+'</span><h3 style="margin-top:6px">'+esc(p.title)+'</h3></div>'+(d?'<div class="big" style="font-size:24px;color:var(--acc)">−'+d+'</div>':'')+'</div>'+(p.description?'<p style="margin:6px 0">'+esc(p.description)+'</p>':'')+(p.ends_at?'<small class="mute">'+new Date(p.ends_at).toLocaleDateString("ru-RU")+' gacha</small>':'')+
+'<div style="margin-top:10px">'+(got[p.id]?'<span class="tag">✓ Kupon olingan</span>':'<button class="btn w sm" data-cl="'+p.id+'">Kupon olish</button>')+'</div></div>'});
+var A=K.filter(function(k){return k.status==="active"&&(!k.expires_at||k.expires_at>now)});
+if(A.length){h+='<h2 style="margin-top:20px">Kuponlarim</h2>';A.forEach(function(k){h+='<div class="card" style="text-align:center"><span class="tag">'+esc((k.clinics||{}).name)+'</span><h3 style="margin:8px 0">'+esc((k.promotions||{}).title)+'</h3><div class="qr">'+qrSvg("KB1:K:"+k.code)+'</div><div class="code">'+esc(k.code)+'</div><small class="mute">'+(k.expires_at?new Date(k.expires_at).toLocaleDateString("ru-RU")+" gacha amal qiladi":"")+'</small></div>'})}
+app.innerHTML=h;document.querySelectorAll("[data-cl]").forEach(function(b){b.onclick=async function(){b.disabled=true;var x=await SB.rpc("claim_promotion",{p_promotion:b.dataset.cl});if(x.error){toast(err(x.error));b.disabled=false;return}toast("Kupon olindi");promo()}})}
+
+async function hist(){app.innerHTML='<p class="mute">Yuklanmoqda…</p>';var r=await SB.from("transactions").select("*,clinics(name)").eq("user_id",ME.id).order("created_at",{ascending:false}).limit(100);var L=r.data||[];
+var lab={earn:"Keshbek tushdi",redeem:"Bonus bilan to‘landi",coupon:"Kupon ishlatildi"};
+app.innerHTML='<h2>Tarix</h2><div class="card list">'+(L.map(function(t){return'<div class="row"><span>'+lab[t.kind]+'<br><small class="mute">'+esc((t.clinics||{}).name)+' · '+new Date(t.created_at).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})+(t.visit_amount?' · xizmat '+som(t.visit_amount):'')+'</small></span><span class="'+(+t.amount>0?"pos":+t.amount<0?"neg":"mute")+'">'+(+t.amount>0?"+":"")+(t.kind==="coupon"?"🎁":som(t.amount))+'</span></div>'}).join("")||'<p class="mute">Hali tranzaksiya yo‘q.</p>')+'</div>'}
+
+/* ---------- Kassa (klinika xodimi) ---------- */
+var KS=null;
+function kassa(){KS=null;app.innerHTML='<h2>Kassa</h2><div class="card"><small class="mute">'+STAFF.map(function(s){return esc((s.clinics||{}).name)+" ("+s.role+")"}).join(", ")+'</small><label for="kc" style="display:block;margin-top:8px">Mijoz QR kodi yoki karta/kupon kodi</label><input id="kc" placeholder="Masalan: A1B2C3D4E5F6" autocapitalize="characters"><div class="row"><button class="btn" id="kl" style="flex:1">Topish</button><button class="btn alt" id="ksc" style="flex:1">📷 QR skanerlash</button></div><div id="reader" style="margin-top:10px"></div></div><div id="kr"></div>';
+$("#kl").onclick=function(){look($("#kc").value)};$("#kc").onkeydown=function(e){if(e.key==="Enter")look(this.value)};$("#ksc").onclick=scan}
+async function scan(){if(!("BarcodeDetector" in window)){toast("Bu brauzer QR skanerlashni qo‘llamaydi — kodni qo‘lda kiriting");return}
+try{var bd=new BarcodeDetector({formats:["qr_code"]}),st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}}),v=document.createElement("video");v.setAttribute("playsinline","");v.muted=true;v.srcObject=st;v.style.width="100%";$("#reader").innerHTML="";$("#reader").appendChild(v);await v.play();
+var stop=function(){st.getTracks().forEach(function(t){t.stop()});$("#reader").innerHTML=""},n=0;(async function loop(){if(!v.isConnected||n++>600){stop();return}try{var c=await bd.detect(v);if(c[0]){stop();$("#kc").value=c[0].rawValue;look(c[0].rawValue);return}}catch(e){}setTimeout(loop,200)})()}catch(e){toast("Kamera ochilmadi: "+err(e))}}
+async function look(code){code=String(code||"").trim();if(!code)return;$("#kr").innerHTML='<p class="mute">Qidirilmoqda…</p>';var r=await SB.rpc("staff_lookup",{p_code:code});if(r.error){$("#kr").innerHTML='<p class="err">'+esc(err(r.error))+'</p>';return}KS=r.data;
+if(KS.type==="card"){$("#kr").innerHTML='<div class="card"><div class="row"><div><h3>'+esc(KS.customer_name)+'</h3><small class="mute">'+esc(KS.clinic_name)+' · '+KS.visits+' tashrif</small></div><div style="text-align:right"><small class="mute">Balans</small><div class="price">'+som(KS.balance)+'</div></div></div>'+
+'<label for="ka" style="display:block;margin-top:12px">Xizmat summasi (so‘m)</label><input id="ka" type="number" inputmode="numeric" min="1" step="1000"><label for="kd">Bonusdan ishlatish (ixtiyoriy)</label><input id="kd" type="number" inputmode="numeric" min="0" value="0"><div id="kx" class="mute" style="margin-bottom:10px"></div><button class="btn w" id="kg">Tasdiqlash</button></div>';
+var calc=function(){var a=+$("#ka").value||0,mx=Math.min(+KS.balance||0,Math.floor(a*(+KS.max_redeem_percent||0)/100)),d=Math.min(+$("#kd").value||0,mx),pay=a-d,e=Math.floor(pay*Math.min(+KS.cashback_percent||0,1)/100);$("#kx").innerHTML=a?'To‘lanadi: <b>'+som(pay)+'</b> · Keshbek: <b class="pos">+'+som(e)+'</b> · Bonusdan maks.: '+som(mx):''};
+$("#ka").oninput=calc;$("#kd").oninput=calc;$("#kg").onclick=async function(){var a=+$("#ka").value||0;if(!a){toast("Summani kiriting");return}this.disabled=true;var x=await SB.rpc("staff_record_visit",{p_card_code:KS.code,p_visit_amount:a,p_redeem:+$("#kd").value||0,p_note:null});
+if(x.error){toast(err(x.error));this.disabled=false;return}$("#kr").innerHTML='<div class="card hero"><h3>✓ Saqlandi</h3><div>To‘lanadi: <b>'+som(x.data.to_pay)+'</b></div><div>Keshbek: +'+som(x.data.earned)+(x.data.redeemed?' · Bonusdan: '+som(x.data.redeemed):'')+'</div><div>Yangi balans: <b>'+som(x.data.balance)+'</b></div></div>';$("#kc").value=""}}
+else{var ok=KS.status==="active";$("#kr").innerHTML='<div class="card"><span class="tag">Kupon</span><h3 style="margin-top:6px">'+esc(KS.title)+'</h3><p class="mute">'+esc(KS.customer_name)+' · '+(KS.discount_percent?(+KS.discount_percent)+"% chegirma":KS.discount_amount?som(KS.discount_amount)+" chegirma":"")+'</p>'+(ok?'<button class="btn w" id="ku">Kuponni ishlatish</button>':'<p class="err">Kupon holati: '+({used:"ishlatilgan",expired:"muddati o‘tgan",cancelled:"bekor qilingan"}[KS.status]||KS.status)+'</p>')+'</div>';
+if(ok)$("#ku").onclick=async function(){this.disabled=true;var x=await SB.rpc("staff_use_coupon",{p_code:KS.code});if(x.error){toast(err(x.error));this.disabled=false;return}toast("Kupon ishlatildi: "+x.data.title);look(KS.card_code||"")}}}
+
+$("#out").onclick=async function(){await SB.auth.signOut();ME=null;location.hash="";authView()};
+SB.auth.onAuthStateChange(function(ev){if(ev==="SIGNED_IN"&&!ME)boot();if(ev==="SIGNED_OUT"){ME=null;authView()}});
+boot();
+if("serviceWorker" in navigator){}
+</script>
+</body>
+</html>
