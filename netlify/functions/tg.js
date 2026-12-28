@@ -135,5 +135,22 @@ exports.handler = async (ev) => {
     const r = await send(T, p.tg, `🎁 Bugungi tashrifingiz uchun ${f(b.amt)} so‘m chegirma qo‘llandi (1%).\nTo‘langan summa: ${f(b.paid)} so‘m.\nRahmat, sog‘ bo‘ling! — LOR Doktor M`);
     return out(r.ok ? 200 : 502, r);
   }
+  if (b.type === "cb") {
+    const T = process.env.TG_PATIENT_BOT_TOKEN || process.env.TG_BOT_TOKEN;
+    const k = String(b.ph || "").replace(/\D/g, "").slice(-9);
+    if (k.length !== 9) return out(400, { ok: false });
+    const q = await fetch(`${SB}/rest/v1/records?select=data&coll=eq.sett&id=eq.tgp:${k}&deleted=eq.false`, { headers: { apikey: KEY } });
+    const a = q.ok ? await q.json() : [];
+    const p = a[0] && a[0].data;
+    if (!p || !p.tg) return out(404, { ok: false, error: "ro'yxatda yo'q" });
+    const f = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    const L = [];
+    if (+b.used > 0) L.push(`✅ Cashbackdan ishlatildi: −${f(b.used)} so‘m`);
+    L.push(`💳 To‘langan summa: ${f(b.paid)} so‘m`);
+    if (+b.add > 0) L.push(`💰 Hisobingizga cashback: +${f(b.add)} so‘m`);
+    L.push(`\nHisobingizda: <b>${f(b.bal)} so‘m</b>\nKeyingi tashrifda ishlatishingiz mumkin. Rahmat! — LOR Doktor M`);
+    const r = await fetch(`https://api.telegram.org/bot${T}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: p.tg, text: L.join("\n"), parse_mode: "HTML" }) }).then((x) => x.json()).catch(() => ({}));
+    return out(r.ok ? 200 : 502, { ok: !!r.ok, error: r.description });
+  }
   return out(403, { ok: false, error: "ruxsat yo'q" });
 };
