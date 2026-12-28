@@ -60,18 +60,22 @@ exports.handler = async (ev) => {
       const k = dk(m.contact.phone_number);
       if (!k) { await tg(T, "sendMessage", { chat_id: chat, text: "Raqam noto‘g‘ri. Qaytadan yuboring.", reply_markup: ASK }); return ok(); }
       const id = `tgp:${k}`, old = await get("sett", id);
-      const n = [m.contact.first_name, m.contact.last_name].filter(Boolean).join(" ") || from.first_name || "";
-      await put("sett", id, { ...(old || {}), id, ph: "+998" + k, n, tg: from.id, un: from.username || "", at: (old && old.at) || Date.now(), ts: Date.now() });
-      await tg(T, "sendMessage", {
-        chat_id: chat,
-        text: `✅ ${old ? "Siz allaqachon ro‘yxatdasiz" : "Ro‘yxatdan o‘tdingiz"}!\n\n🎁 Endi klinikaga har safar kelganingizda bajarilgan ishlardan ${DISC}% chegirma olasiz.\n\nKassada telefon raqamingizni ayting: +998 ${k.slice(0, 2)} ${k.slice(2, 5)} ${k.slice(5, 7)} ${k.slice(7)}\nHar safar chegirma qo‘llanganda shu yerga xabar keladi.`,
-        reply_markup: { remove_keyboard: true },
-      });
+      await put("sett", id, { ...(old || {}), id, ph: "+998" + k, tg: from.id, un: from.username || "", tgn: [from.first_name, from.last_name].filter(Boolean).join(" "), at: (old && old.at) || Date.now(), step: "name", ts: Date.now() });
+      await tg(T, "sendMessage", { chat_id: chat, text: "✍️ Endi ism va familiyangizni yozing.\nMasalan: Aliyev Vali", reply_markup: { remove_keyboard: true } });
       return ok();
     }
 
-    const txt = String(m.text || "");
+    const txt = String(m.text || "").trim();
     const me = await byTg(from.id);
+    if (me && me.step === "name" && txt && !/^\//.test(txt)) {
+      const nm = txt.replace(/\s+/g, " ").slice(0, 80);
+      if (nm.length < 3 || /\d/.test(nm)) { await tg(T, "sendMessage", { chat_id: chat, text: "Iltimos, ism va familiyangizni harflar bilan yozing. Masalan: Aliyev Vali" }); return ok(); }
+      const k = me.ph.slice(-9);
+      await put("sett", me.id, { ...me, n: nm, step: "", ts: Date.now() });
+      await tg(T, "sendMessage", { chat_id: chat, text: `✅ Rahmat, ${nm}! Ro‘yxatdan o‘tdingiz.\n\n🎁 Endi klinikaga har safar kelganingizda bajarilgan ishlardan ${DISC}% chegirma olasiz.\n\nKassada telefon raqamingizni ayting: +998 ${k.slice(0, 2)} ${k.slice(2, 5)} ${k.slice(5, 7)} ${k.slice(7)}` });
+      return ok();
+    }
+    if (me && me.step === "name") { await tg(T, "sendMessage", { chat_id: chat, text: "✍️ Ism va familiyangizni yozing. Masalan: Aliyev Vali" }); return ok(); }
     if (me && !/^\/start/.test(txt)) {
       await tg(T, "sendMessage", { chat_id: chat, text: `Siz ro‘yxatdasiz ✅ (${me.ph}).\nHar tashrifda ${DISC}% chegirma avtomatik qo‘llanadi.` });
       return ok();
