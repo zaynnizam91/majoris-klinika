@@ -4,6 +4,7 @@
 //   TG_CHAT_ID_LOR      – LOR doctors' group (optional, falls back to TG_CHAT_ID)
 //   TG_CHAT_ID_NURSE    – nurses' group (optional)
 //   TG_CHAT_ID_KASSA    – cashiers' group (optional; alt: TG_CHAT_ID_ADMIN)
+const crypto = require("crypto");
 const SB = "https://pccggjtidnxtwhfegmeq.supabase.co";
 const KEY = "sb_publishable_LIgpNDvbE1-RHqiFK20HzA_C3VTeXI0";
 const H = { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" };
@@ -80,8 +81,15 @@ exports.handler = async (ev) => {
   if (b.type === "chats" && (u.r === "superadmin" || u.r === "Admin")) {
     const r = await fetch(`https://api.telegram.org/bot${T}/getUpdates?limit=100&allowed_updates=${encodeURIComponent('["message","my_chat_member","channel_post"]')}`);
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) return out(502, { ok: false, error: j.description || "getUpdates xatosi" });
     const m = {};
+    if (!r.ok || !j.ok) {
+      // webhook o'rnatilgan bo'lsa getUpdates ishlamaydi — bot ko'rgan guruhlar bazada saqlanadi
+      const q = await fetch(`${SB}/rest/v1/records?select=data&coll=eq.tgdup&id=like.chat:*`, { headers: { apikey: KEY } });
+      const a = q.ok ? await q.json() : [];
+      if (!a.length && !/webhook/i.test(j.description || "")) return out(502, { ok: false, error: j.description || "getUpdates xatosi" });
+      for (const x of a) if (x.data && x.data.id) m[x.data.id] = { id: x.data.id, title: x.data.title, type: x.data.type };
+      return out(200, { ok: true, chats: Object.values(m), note: a.length ? "" : "Guruhga yangi xabar yozing va qayta bosing" });
+    }
     for (const x of j.result || []) {
       const c = (x.message || x.channel_post || x.my_chat_member || {}).chat;
       if (c && c.id < 0) m[c.id] = { id: c.id, title: c.title || String(c.id), type: c.type };
@@ -100,6 +108,30 @@ exports.handler = async (ev) => {
     if (!res.length) return out(503, { ok: false, error: "hech bir guruh ID sozlanmagan" });
     const bad = res.find((x) => !x.ok);
     return out(bad ? 502 : 200, { ok: !bad, error: bad && `${bad.group}: ${bad.error}`, sent: res.length });
+  }
+  if (b.type === "qr" && (u.r === "superadmin" || u.r === "Admin")) {
+    const me = await fetch(`https://api.telegram.org/bot${T}/getMe`).then((x) => x.json()).catch(() => ({}));
+    if (!me.ok) return out(502, { ok: false, error: me.description || "bot topilmadi" });
+    const host = (ev.headers && (ev.headers["x-forwarded-host"] || ev.headers.host)) || "";
+    const url = `https://${host}/.netlify/functions/tgbot`;
+    const sec = crypto.createHash("sha256").update(T).digest("hex").slice(0, 40);
+    const info = await fetch(`https://api.telegram.org/bot${T}/getWebhookInfo`).then((x) => x.json()).catch(() => ({}));
+    if (!info.ok || info.result.url !== url) {
+      const w = await fetch(`https://api.telegram.org/bot${T}/setWebhook`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, secret_token: sec, allowed_updates: ["message", "my_chat_member", "channel_post"] }) }).then((x) => x.json()).catch(() => ({}));
+      if (!w.ok) return out(502, { ok: false, error: w.description || "webhook o'rnatilmadi" });
+    }
+    return out(200, { ok: true, username: me.result.username, name: me.result.first_name });
+  }
+  if (b.type === "disc") {
+    const k = String(b.ph || "").replace(/\D/g, "").slice(-9);
+    if (k.length !== 9) return out(400, { ok: false });
+    const q = await fetch(`${SB}/rest/v1/records?select=data&coll=eq.sett&id=eq.tgp:${k}&deleted=eq.false`, { headers: { apikey: KEY } });
+    const a = q.ok ? await q.json() : [];
+    const p = a[0] && a[0].data;
+    if (!p || !p.tg) return out(404, { ok: false, error: "ro'yxatda yo'q" });
+    const f = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    const r = await send(T, p.tg, `🎁 Bugungi tashrifingiz uchun ${f(b.amt)} so‘m chegirma qo‘llandi (1%).\nTo‘langan summa: ${f(b.paid)} so‘m.\nRahmat, sog‘ bo‘ling! — LOR Doktor M`);
+    return out(r.ok ? 200 : 502, r);
   }
   return out(403, { ok: false, error: "ruxsat yo'q" });
 };
