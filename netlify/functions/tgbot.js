@@ -1,6 +1,6 @@
 // Telegram bot webhook: bemor QR kodni skanerlab botga kiradi, telefon raqamini yuboradi
 // va klinikada har tashrifida bajarilgan ishlardan 1% chegirma oladi.
-// Webhook tg.js ({type:"qr"}) orqali o'rnatiladi. Token faqat Netlify'da: TG_BOT_TOKEN.
+// Webhook tg.js ({type:"qr"}) orqali o'rnatiladi. Token faqat Netlify'da: TG_PATIENT_BOT_TOKEN (bemorlar uchun alohida bot, ixtiyoriy) yoki TG_BOT_TOKEN.
 const crypto = require("crypto");
 const SB = "https://pccggjtidnxtwhfegmeq.supabase.co";
 const KEY = "sb_publishable_LIgpNDvbE1-RHqiFK20HzA_C3VTeXI0";
@@ -36,7 +36,7 @@ async function byTg(tgid) {
 const ASK = { keyboard: [[{ text: "📱 Telefon raqamni yuborish", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
 
 exports.handler = async (ev) => {
-  const T = process.env.TG_BOT_TOKEN;
+  const T = process.env.TG_PATIENT_BOT_TOKEN || process.env.TG_BOT_TOKEN;
   if (!T || ev.httpMethod !== "POST") return { statusCode: 404, body: "" };
   const sec = crypto.createHash("sha256").update(T).digest("hex").slice(0, 40);
   const h = ev.headers || {};

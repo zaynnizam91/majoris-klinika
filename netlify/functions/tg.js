@@ -110,6 +110,7 @@ exports.handler = async (ev) => {
     return out(bad ? 502 : 200, { ok: !bad, error: bad && `${bad.group}: ${bad.error}`, sent: res.length });
   }
   if (b.type === "qr" && (u.r === "superadmin" || u.r === "Admin")) {
+    const T = process.env.TG_PATIENT_BOT_TOKEN || process.env.TG_BOT_TOKEN;
     const me = await fetch(`https://api.telegram.org/bot${T}/getMe`).then((x) => x.json()).catch(() => ({}));
     if (!me.ok) return out(502, { ok: false, error: me.description || "bot topilmadi" });
     const host = (ev.headers && (ev.headers["x-forwarded-host"] || ev.headers.host)) || "";
@@ -123,6 +124,7 @@ exports.handler = async (ev) => {
     return out(200, { ok: true, username: me.result.username, name: me.result.first_name });
   }
   if (b.type === "disc") {
+    const T = process.env.TG_PATIENT_BOT_TOKEN || process.env.TG_BOT_TOKEN;
     const k = String(b.ph || "").replace(/\D/g, "").slice(-9);
     if (k.length !== 9) return out(400, { ok: false });
     const q = await fetch(`${SB}/rest/v1/records?select=data&coll=eq.sett&id=eq.tgp:${k}&deleted=eq.false`, { headers: { apikey: KEY } });
